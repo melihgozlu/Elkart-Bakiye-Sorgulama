@@ -1,13 +1,14 @@
 {
   "name": "konya-elkart-gercek",
-  "version": "1.0.0",
-  "description": "Konya ATUS / Konyakart Gerçek Bakiye Sorgulama PWA",
+  "version": "2.0.0",
+  "description": "Konya ATUS / Konyakart Otomatik Bakiye Sorgulama PWA",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
   },
   "dependencies": {
     "cheerio": "^1.0.0",
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "tesseract.js": "^5.1.1"
   }
 }
