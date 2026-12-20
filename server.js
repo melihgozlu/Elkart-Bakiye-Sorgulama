@@ -1,6 +1,5 @@
 const express = require('express');
 const cheerio = require('cheerio');
-const Tesseract = require('tesseract.js');
 const path = require('path');
 
 const app = express();
@@ -71,22 +70,36 @@ async function fetchSessionAndCaptcha() {
 
   const updatedCookie = mergeCookies(cookie, getSetCookies(imgRes));
   const imgBuffer = Buffer.from(await imgRes.arrayBuffer());
+  const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
+  const base64Image = `data:${contentType};base64,${imgBuffer.toString('base64')}`;
 
-  return { cookie: updatedCookie, csrfToken, imgBuffer };
+  return { cookie: updatedCookie, csrfToken, base64Image };
 }
 
-async function solveCaptcha(imgBuffer) {
-  const { data: { text } } = await Tesseract.recognize(imgBuffer, 'eng', {
-    tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+// Sunucu RAM'ini tüketmeden bulut OCR ile kodu çözer
+async function solveCaptchaCloud(base64Image) {
+  const params = new URLSearchParams();
+  params.append('apikey', process.env.OCR_API_KEY || 'helloworld');
+  params.append('base64Image', base64Image);
+  params.append('language', 'eng');
+  params.append('OCREngine', '2');
+  params.append('scale', 'true');
+
+  const res = await fetch('https://api.ocr.space/parse/image', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: params.toString()
   });
-  return text.replace(/[^A-Z0-9]/gi, '').toUpperCase().trim();
+
+  const data = await res.json();
+  const rawText = data?.ParsedResults?.[0]?.ParsedText || '';
+  return rawText.replace(/[^A-Z0-9]/gi, '').toUpperCase().trim();
 }
 
 function parseAtusResponse(html) {
   const $ = cheerio.load(html);
   const fullText = $('body').text().replace(/\s+/g, ' ').trim();
 
-  // "Kart No: ... Son Bakiyesi: ₺35,81" desenini doğrudan yakala
   const balanceMatch = fullText.match(
     /(₺\s*\d{1,6}[.,]\d{2}|\d{1,6}[.,]\d{2}\s*(?:TL|₺))/i
   );
@@ -103,37 +116,30 @@ function parseAtusResponse(html) {
     if (kartNoMatch) rows.push({ label: 'Kart No', value: kartNoMatch[1].trim() });
     if (kartTipiMatch) rows.push({ label: 'Kart Tipi', value: kartTipiMatch[1].trim() });
 
-    return {
-      ok: true,
-      balance: formattedBalance,
-      rows
-    };
+    return { ok: true, balance: formattedBalance, rows };
   }
 
-  // Hatalı doğrulama kodu kontrolü
   if (/doğrulama kodu|güvenlik kodu|hatalı kod|yanlış/i.test(fullText)) {
     return { ok: false, retry: true, error: 'Doğrulama kodu uyuşmadı' };
   }
 
-  // Kart bulunamadı kontrolü
   if (/bulunamadı|kayıt bulunamadı|geçersiz kart/i.test(fullText)) {
-    return { ok: false, retry: false, error: 'Kart bulunamadı. Kart numarasını kontrol edin.' };
+    return { ok: false, retry: false, error: 'Kart bulunamadı. Bilgileri kontrol edin.' };
   }
 
   return { ok: false, retry: true, error: 'Sonuç okunamadı' };
 }
 
-// Tek tıkla otomatik sorgulama (Captcha görünmez, sunucu kendi okur)
 app.post('/api/query', async (req, res) => {
   const { mode, kartNo, tckimlik, startDate } = req.body;
-  const maxAttempts = 5;
+  const maxAttempts = 4;
 
   try {
-    let lastError = 'Sorgulama başarısız oldu, lütfen tekrar deneyin.';
+    let lastError = 'Sorgulama başarısız oldu, tekrar deneyin.';
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const { cookie, csrfToken, imgBuffer } = await fetchSessionAndCaptcha();
-      const captchaText = await solveCaptcha(imgBuffer);
+      const { cookie, csrfToken, base64Image } = await fetchSessionAndCaptcha();
+      const captchaText = await solveCaptchaCloud(base64Image);
 
       if (!captchaText || captchaText.length < 3) {
         lastError = 'Kod okunamadı, tekrar deneniyor...';
