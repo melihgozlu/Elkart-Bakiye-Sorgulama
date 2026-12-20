@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Elkart Bakiye</title>
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Elkart Bakiye" />
+  <meta name="theme-color" content="#0f766e" />
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --accent: #eab308;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);
+    }
+    .app { max-width: 440px; margin: 0 auto; }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    h1 { font-size: 22px; margin: 0; font-weight: 700; letter-spacing: -0.3px; }
+    .badge {
+      background: #ccfbf1;
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 20px;
+      padding: 18px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      margin-bottom: 14px;
+    }
+    .tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 16px;
+    }
+    .tab {
+      border: 0;
+      background: transparent;
+      padding: 10px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .tab.active {
+      background: #fff;
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    input {
+      width: 100%;
+      padding: 13px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      font-size: 16px;
+      outline: none;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+    input:focus { border-color: var(--primary); }
+    .captcha-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .captcha-img {
+      height: 52px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fef9c3;
+      object-fit: contain;
+      flex: 1;
+    }
+    .refresh-btn {
+      height: 52px;
+      padding: 0 14px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      border: 0;
+      border-radius: 14px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 700;
+    }
+    .submit-btn:disabled { opacity: 0.6; }
+    .result-balance {
+      font-size: 36px;
+      font-weight: 800;
+      color: var(--primary);
+      text-align: center;
+      margin: 6px 0 12px;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .row:last-child { border-bottom: 0; }
+    .row span:first-child { color: var(--muted); }
+    .row span:last-child { font-weight: 600; text-align: right; }
+    .error {
+      background: #fef2f2;
+      color: var(--danger);
+      padding: 12px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      margin-top: 12px;
+    }
+    .hidden { display: none; }
+    .saved-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>Konya Elkart</h1>
+      <span class="badge">Canlı ATUS</span>
+    </header>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" id="tabKart" onclick="setMode('kart')">Kart No ile</button>
+        <button class="tab" id="tabTc" onclick="setMode('tc')">T.C. Kimlik No</button>
+      </div>
+
+      <div id="kartForm">
+        <label for="kartNo">Kart Numarası</label>
+        <input id="kartNo" type="text" inputmode="numeric" placeholder="Örn: 601313677" />
+        <div class="saved-chips" id="savedChips"></div>
+      </div>
+
+      <div id="tcForm" class="hidden">
+        <label for="tckimlik">T.C. Kimlik No</label>
+        <input id="tckimlik" type="text" inputmode="numeric" maxlength="11" placeholder="11 haneli T.C. No" />
+        <label for="startDate">Doğum Tarihi</label>
+        <input id="startDate" type="text" placeholder="GG.AA.YYYY" />
+      </div>
+
+      <label>Doğrulama Kodu</label>
+      <div class="captcha-row">
+        <img id="captchaImg" class="captcha-img" alt="Doğrulama kodu yükleniyor..." />
+        <button class="refresh-btn" type="button" onclick="loadCaptcha()">Yenile</button>
+      </div>
+      <input id="captchaInput" type="text" autocomplete="off" autocapitalize="characters" placeholder="Resimdeki kodu yazın" />
+
+      <button class="submit-btn" id="submitBtn" onclick="submitQuery()">Gerçek Bakiye Sorgula</button>
+      <div id="errorBox" class="error hidden"></div>
+    </div>
+
+    <div class="card hidden" id="resultCard">
+      <div id="resultBalance" class="result-balance hidden"></div>
+      <div id="resultRows"></div>
+    </div>
+  </div>
+
+  <script>
+    let mode = 'kart';
+    let sessionId = null;
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      document.getElementById('tabKart').classList.toggle('active', mode === 'kart');
+      document.getElementById('tabTc').classList.toggle('active', mode === 'tc');
+      document.getElementById('kartForm').classList.toggle('hidden', mode !== 'kart');
+      document.getElementById('tcForm').classList.toggle('hidden', mode !== 'tc');
+      hideError();
+    }
+
+    function showError(msg) {
+      const el = document.getElementById('errorBox');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function hideError() {
+      document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function renderSaved() {
+      const list = JSON.parse(localStorage.getItem('saved_elkarts') || '[]');
+      const wrap = document.getElementById('savedChips');
+      wrap.innerHTML = '';
+      list.forEach((no) => {
+        const btn = document.createElement('button');
+        btn.className = 'chip';
+        btn.type = 'button';
+        btn.textContent = no;
+        btn.onclick = () => { document.getElementById('kartNo').value = no; };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function saveCard(no) {
+      if (!no) return;
+      const list = JSON.parse(localStorage.getItem('saved_elkarts') || '[]');
+      if (!list.includes(no)) {
+        list.unshift(no);
+        localStorage.setItem('saved_elkarts', JSON.stringify(list.slice(0, 5)));
+        renderSaved();
+      }
+    }
+
+    async function loadCaptcha() {
+      hideError();
+      const img = document.getElementById('captchaImg');
+      img.removeAttribute('src');
+      try {
+        const res = await fetch('/api/init');
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Kod alınamadı');
+        sessionId = data.sessionId;
+        img.src = data.captchaBase64;
+        document.getElementById('captchaInput').value = '';
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function submitQuery() {
+      hideError();
+      const btn = document.getElementById('submitBtn');
+      const captcha = document.getElementById('captchaInput').value.trim();
+      const kartNo = document.getElementById('kartNo').value.trim();
+      const tckimlik = document.getElementById('tckimlik').value.trim();
+      const startDate = document.getElementById('startDate').value.trim();
+
+      if (!sessionId) return loadCaptcha();
+      if (!captcha) return showError('Lütfen resimdeki doğrulama kodunu girin.');
+      if (mode === 'kart' && !kartNo) return showError('Lütfen kart numaranızı girin.');
+
+      btn.disabled = true;
+      btn.textContent = 'Sorgulanıyor...';
+      document.getElementById('resultCard').classList.add('hidden');
+
+      try {
+        const res = await fetch('/api/query', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sessionId, mode, kartNo, tckimlik, startDate, captcha })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || 'Sorgulama başarısız.');
+          if (data.expired) await loadCaptcha();
+          return;
+        }
+
+        if (mode === 'kart') saveCard(kartNo);
+
+        const balEl = document.getElementById('resultBalance');
+        if (data.balance) {
+          balEl.textContent = data.balance;
+          balEl.classList.remove('hidden');
+        } else {
+          balEl.classList.add('hidden');
+        }
+
+        const rowsEl = document.getElementById('resultRows');
+        rowsEl.innerHTML = '';
+        (data.rows || []).forEach((r) => {
+          const div = document.createElement('div');
+          div.className = 'row';
+          div.innerHTML = `<span>${r.label}</span><span>${r.value}</span>`;
+          rowsEl.appendChild(div);
+        });
+
+        document.getElementById('resultCard').classList.remove('hidden');
+      } catch (err) {
+        showError('Bağlantı hatası: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Gerçek Bakiye Sorgula';
+      }
+    }
+
+    const lastCard = localStorage.getItem('saved_elkarts');
+    if (lastCard) {
+      const parsed = JSON.parse(lastCard);
+      if (parsed[0]) document.getElementById('kartNo').value = parsed[0];
+    }
+    renderSaved();
+    loadCaptcha();
+  </script>
+</body>
+</html>
