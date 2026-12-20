@@ -7,56 +7,61 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Elkart Bakiye" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#0f172a" />
   <style>
     :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
-      --primary: #0f766e;
-      --accent: #eab308;
-      --text: #0f172a;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --danger: #dc2626;
+      --bg: #0f172a;
+      --card: #1e293b;
+      --input: #0f172a;
+      --primary: #14b8a6;
+      --primary-hover: #0d9488;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+      --danger: #f87171;
+      --danger-bg: rgba(239, 68, 68, 0.14);
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     body {
       margin: 0;
+      min-height: 100vh;
       font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 24px);
+      padding: calc(env(safe-area-inset-top) + 20px) 16px calc(env(safe-area-inset-bottom) + 28px);
     }
     .app { max-width: 440px; margin: 0 auto; }
     header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 16px;
+      margin-bottom: 18px;
     }
-    h1 { font-size: 22px; margin: 0; font-weight: 700; letter-spacing: -0.3px; }
+    h1 { font-size: 24px; margin: 0; font-weight: 700; letter-spacing: -0.4px; }
     .badge {
-      background: #ccfbf1;
-      color: var(--primary);
+      background: rgba(20, 184, 166, 0.16);
+      color: #2dd4bf;
       font-size: 12px;
       font-weight: 600;
-      padding: 4px 10px;
+      padding: 5px 11px;
       border-radius: 999px;
+      border: 1px solid rgba(45, 212, 191, 0.25);
     }
     .card {
       background: var(--card);
-      border-radius: 20px;
-      padding: 18px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
-      margin-bottom: 14px;
+      border-radius: 22px;
+      padding: 20px;
+      border: 1px solid rgba(148, 163, 184, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+      margin-bottom: 16px;
     }
     .tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      background: #f1f5f9;
+      background: var(--bg);
       padding: 4px;
-      border-radius: 12px;
-      margin-bottom: 16px;
+      border-radius: 13px;
+      margin-bottom: 18px;
     }
     .tab {
       border: 0;
@@ -68,99 +73,92 @@
       color: var(--muted);
     }
     .tab.active {
-      background: #fff;
+      background: var(--card);
       color: var(--text);
-      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.3);
     }
     label {
       display: block;
       font-size: 13px;
       font-weight: 600;
-      margin-bottom: 6px;
-      color: #334155;
+      margin-bottom: 7px;
+      color: #cbd5e1;
     }
     input {
       width: 100%;
-      padding: 13px 14px;
+      padding: 14px 15px;
       border: 1.5px solid var(--border);
-      border-radius: 12px;
-      font-size: 16px;
+      border-radius: 13px;
+      font-size: 17px;
       outline: none;
-      margin-bottom: 12px;
-      background: #fff;
-    }
-    input:focus { border-color: var(--primary); }
-    .captcha-row {
-      display: flex;
-      gap: 10px;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-    .captcha-img {
-      height: 52px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #fef9c3;
-      object-fit: contain;
-      flex: 1;
-    }
-    .refresh-btn {
-      height: 52px;
-      padding: 0 14px;
-      border: 1.5px solid var(--border);
-      background: #fff;
-      border-radius: 12px;
-      font-size: 14px;
-      font-weight: 600;
+      margin-bottom: 14px;
+      background: var(--input);
       color: var(--text);
     }
+    input::placeholder { color: #475569; }
+    input:focus { border-color: var(--primary); }
     .submit-btn {
       width: 100%;
-      padding: 14px;
+      padding: 15px;
       border: 0;
       border-radius: 14px;
       background: var(--primary);
-      color: #fff;
+      color: #042f2e;
       font-size: 16px;
       font-weight: 700;
+      cursor: pointer;
     }
-    .submit-btn:disabled { opacity: 0.6; }
-    .result-balance {
-      font-size: 36px;
-      font-weight: 800;
-      color: var(--primary);
+    .submit-btn:active { background: var(--primary-hover); }
+    .submit-btn:disabled { opacity: 0.65; }
+    .result-label {
       text-align: center;
-      margin: 6px 0 12px;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .result-balance {
+      font-size: 42px;
+      font-weight: 800;
+      color: #2dd4bf;
+      text-align: center;
+      margin: 0 0 14px;
+      letter-spacing: -1px;
     }
     .row {
       display: flex;
       justify-content: space-between;
       gap: 12px;
-      padding: 9px 0;
-      border-bottom: 1px solid var(--border);
+      padding: 11px 0;
+      border-top: 1px solid var(--border);
       font-size: 14px;
     }
-    .row:last-child { border-bottom: 0; }
     .row span:first-child { color: var(--muted); }
-    .row span:last-child { font-weight: 600; text-align: right; }
+    .row span:last-child { font-weight: 600; text-align: right; color: var(--text); }
     .error {
-      background: #fef2f2;
+      background: var(--danger-bg);
       color: var(--danger);
       padding: 12px 14px;
       border-radius: 12px;
       font-size: 14px;
-      margin-top: 12px;
+      margin-top: 14px;
+      border: 1px solid rgba(248, 113, 113, 0.25);
     }
     .hidden { display: none; }
-    .saved-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    .saved-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
     .chip {
       border: 1px solid var(--border);
-      background: #f8fafc;
-      color: var(--text);
+      background: var(--bg);
+      color: #e2e8f0;
       padding: 6px 12px;
       border-radius: 999px;
       font-size: 13px;
       font-weight: 500;
+    }
+    .hint {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
     }
   </style>
 </head>
@@ -190,26 +188,20 @@
         <input id="startDate" type="text" placeholder="GG.AA.YYYY" />
       </div>
 
-      <label>Doğrulama Kodu</label>
-      <div class="captcha-row">
-        <img id="captchaImg" class="captcha-img" alt="Doğrulama kodu yükleniyor..." />
-        <button class="refresh-btn" type="button" onclick="loadCaptcha()">Yenile</button>
-      </div>
-      <input id="captchaInput" type="text" autocomplete="off" autocapitalize="characters" placeholder="Resimdeki kodu yazın" />
-
-      <button class="submit-btn" id="submitBtn" onclick="submitQuery()">Gerçek Bakiye Sorgula</button>
+      <button class="submit-btn" id="submitBtn" onclick="submitQuery()">Bakiye Sorgula</button>
+      <div class="hint">Doğrulama kodu otomatik çözülür</div>
       <div id="errorBox" class="error hidden"></div>
     </div>
 
     <div class="card hidden" id="resultCard">
-      <div id="resultBalance" class="result-balance hidden"></div>
+      <div class="result-label">Güncel Bakiye</div>
+      <div id="resultBalance" class="result-balance"></div>
       <div id="resultRows"></div>
     </div>
   </div>
 
   <script>
     let mode = 'kart';
-    let sessionId = null;
 
     function setMode(nextMode) {
       mode = nextMode;
@@ -254,33 +246,15 @@
       }
     }
 
-    async function loadCaptcha() {
-      hideError();
-      const img = document.getElementById('captchaImg');
-      img.removeAttribute('src');
-      try {
-        const res = await fetch('/api/init');
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Kod alınamadı');
-        sessionId = data.sessionId;
-        img.src = data.captchaBase64;
-        document.getElementById('captchaInput').value = '';
-      } catch (err) {
-        showError(err.message);
-      }
-    }
-
     async function submitQuery() {
       hideError();
       const btn = document.getElementById('submitBtn');
-      const captcha = document.getElementById('captchaInput').value.trim();
       const kartNo = document.getElementById('kartNo').value.trim();
       const tckimlik = document.getElementById('tckimlik').value.trim();
       const startDate = document.getElementById('startDate').value.trim();
 
-      if (!sessionId) return loadCaptcha();
-      if (!captcha) return showError('Lütfen resimdeki doğrulama kodunu girin.');
       if (mode === 'kart' && !kartNo) return showError('Lütfen kart numaranızı girin.');
+      if (mode === 'tc' && (!tckimlik || !startDate)) return showError('Lütfen T.C. No ve doğum tarihini girin.');
 
       btn.disabled = true;
       btn.textContent = 'Sorgulanıyor...';
@@ -290,24 +264,17 @@
         const res = await fetch('/api/query', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId, mode, kartNo, tckimlik, startDate, captcha })
+          body: JSON.stringify({ mode, kartNo, tckimlik, startDate })
         });
         const data = await res.json();
         if (!res.ok) {
           showError(data.error || 'Sorgulama başarısız.');
-          if (data.expired) await loadCaptcha();
           return;
         }
 
         if (mode === 'kart') saveCard(kartNo);
 
-        const balEl = document.getElementById('resultBalance');
-        if (data.balance) {
-          balEl.textContent = data.balance;
-          balEl.classList.remove('hidden');
-        } else {
-          balEl.classList.add('hidden');
-        }
+        document.getElementById('resultBalance').textContent = data.balance || '-';
 
         const rowsEl = document.getElementById('resultRows');
         rowsEl.innerHTML = '';
@@ -323,7 +290,7 @@
         showError('Bağlantı hatası: ' + err.message);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Gerçek Bakiye Sorgula';
+        btn.textContent = 'Bakiye Sorgula';
       }
     }
 
@@ -333,7 +300,6 @@
       if (parsed[0]) document.getElementById('kartNo').value = parsed[0];
     }
     renderSaved();
-    loadCaptcha();
   </script>
 </body>
 </html>
