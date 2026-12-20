@@ -1,6 +1,6 @@
 const express = require('express');
 const cheerio = require('cheerio');
-const crypto = require('crypto');
+const Tesseract = require('tesseract.js');
 const path = require('path');
 
 const app = express();
@@ -10,9 +10,6 @@ app.use(express.static(path.join(__dirname, 'public')));
 const ATUS_URL = 'https://atus.konya.bel.tr/atus/bakiye-sorgula';
 const USER_AGENT =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-
-// Oturumları bellekte tutar (10 dakika sonra otomatik temizlenir)
-const sessions = new Map();
 
 function mergeCookies(existingCookieStr, setCookieHeaders) {
   const map = new Map();
@@ -42,163 +39,153 @@ function getSetCookies(res) {
   return raw ? [raw] : [];
 }
 
-// 1. Yeni oturum + CSRF Token + Captcha Resmi al
-app.get('/api/init', async (req, res) => {
-  try {
-    const pageRes = await fetch(ATUS_URL, {
-      headers: {
-        'User-Agent': USER_AGENT,
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'tr-TR,tr;q=0.9'
-      }
-    });
-
-    const cookie = mergeCookies('', getSetCookies(pageRes));
-    const html = await pageRes.text();
-    const $ = cheerio.load(html);
-
-    const csrfToken = $('input[name="ATUS_ANC5RFA"]').first().val() || '';
-    const captchaSrc = $('img[src*="captcha"]').first().attr('src');
-
-    if (!captchaSrc) {
-      return res.status(502).json({ error: 'Doğrulama kodu resmi alınamadı.' });
+async function fetchSessionAndCaptcha() {
+  const pageRes = await fetch(ATUS_URL, {
+    headers: {
+      'User-Agent': USER_AGENT,
+      'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      'Accept-Language': 'tr-TR,tr;q=0.9'
     }
+  });
 
-    const captchaUrl = captchaSrc.startsWith('http')
-      ? captchaSrc
-      : `https://atus.konya.bel.tr${captchaSrc.startsWith('/') ? '' : '/'}${captchaSrc}`;
+  const cookie = mergeCookies('', getSetCookies(pageRes));
+  const html = await pageRes.text();
+  const $ = cheerio.load(html);
 
-    const imgRes = await fetch(captchaUrl, {
-      headers: {
-        'User-Agent': USER_AGENT,
-        'Cookie': cookie,
-        'Referer': ATUS_URL
-      }
-    });
+  const csrfToken = $('input[name="ATUS_ANC5RFA"]').first().val() || '';
+  const captchaSrc = $('img[src*="captcha"]').first().attr('src');
 
-    const updatedCookie = mergeCookies(cookie, getSetCookies(imgRes));
-    const imgBuffer = Buffer.from(await imgRes.arrayBuffer());
-    const contentType = imgRes.headers.get('content-type') || 'image/jpeg';
-    const captchaBase64 = `data:${contentType};base64,${imgBuffer.toString('base64')}`;
+  if (!captchaSrc) throw new Error('Doğrulama kodu resmi alınamadı.');
 
-    const sessionId = crypto.randomUUID();
-    sessions.set(sessionId, {
-      cookie: updatedCookie,
-      csrfToken,
-      createdAt: Date.now()
-    });
+  const captchaUrl = captchaSrc.startsWith('http')
+    ? captchaSrc
+    : `https://atus.konya.bel.tr${captchaSrc.startsWith('/') ? '' : '/'}${captchaSrc}`;
 
-    // Eski oturumları temizle
-    const now = Date.now();
-    for (const [id, data] of sessions.entries()) {
-      if (now - data.createdAt > 10 * 60 * 1000) sessions.delete(id);
+  const imgRes = await fetch(captchaUrl, {
+    headers: {
+      'User-Agent': USER_AGENT,
+      'Cookie': cookie,
+      'Referer': ATUS_URL
     }
+  });
 
-    res.json({ sessionId, captchaBase64 });
-  } catch (err) {
-    res.status(500).json({ error: 'ATUS sunucusuna bağlanılamadı: ' + err.message });
-  }
-});
+  const updatedCookie = mergeCookies(cookie, getSetCookies(imgRes));
+  const imgBuffer = Buffer.from(await imgRes.arrayBuffer());
 
-// 2. Gerçek bakiye sorgula
-app.post('/api/query', async (req, res) => {
-  try {
-    const { sessionId, mode, kartNo, tckimlik, startDate, captcha } = req.body;
-    const session = sessions.get(sessionId);
+  return { cookie: updatedCookie, csrfToken, imgBuffer };
+}
 
-    if (!session) {
-      return res.status(400).json({
-        error: 'Oturum süresi doldu. Lütfen doğrulama kodunu yenileyin.',
-        expired: true
-      });
-    }
+async function solveCaptcha(imgBuffer) {
+  const { data: { text } } = await Tesseract.recognize(imgBuffer, 'eng', {
+    tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'
+  });
+  return text.replace(/[^A-Z0-9]/gi, '').toUpperCase().trim();
+}
 
-    const params = new URLSearchParams();
-    if (session.csrfToken) {
-      params.append('ATUS_ANC5RFA', session.csrfToken);
-    }
+function parseAtusResponse(html) {
+  const $ = cheerio.load(html);
+  const fullText = $('body').text().replace(/\s+/g, ' ').trim();
 
-    if (mode === 'tc') {
-      params.append('tckimlik', (tckimlik || '').trim());
-      params.append('startDate', (startDate || '').trim());
-      params.append('captchaTc', (captcha || '').trim());
-    } else {
-      params.append('kartNo', (kartNo || '').trim());
-      params.append('captchaKn', (captcha || '').trim());
-    }
+  // "Kart No: ... Son Bakiyesi: ₺35,81" desenini doğrudan yakala
+  const balanceMatch = fullText.match(
+    /(₺\s*\d{1,6}[.,]\d{2}|\d{1,6}[.,]\d{2}\s*(?:TL|₺))/i
+  );
+  const kartNoMatch = fullText.match(/Kart No:\s*([A-Z0-9]+)/i);
+  const kartTipiMatch = fullText.match(/Kart Tipi:\s*([A-ZÇĞİÖŞÜ\s]+?)(?=KONYAKART|ELKART|Son Bakiye|₺|\d|$)/i);
 
-    const postRes = await fetch(ATUS_URL, {
-      method: 'POST',
-      headers: {
-        'User-Agent': USER_AGENT,
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Cookie': session.cookie,
-        'Origin': 'https://atus.konya.bel.tr',
-        'Referer': ATUS_URL
-      },
-      body: params.toString()
-    });
+  if (balanceMatch && /Son Bakiye|KONYAKART|Kart No/i.test(fullText)) {
+    const rawBalance = balanceMatch[1].replace(/\s+/g, '');
+    const formattedBalance = rawBalance.startsWith('₺')
+      ? rawBalance
+      : `₺${rawBalance.replace(/TL/i, '')}`;
 
-    const html = await postRes.text();
-    const $ = cheerio.load(html);
-
-    // Yeni CSRF token varsa güncelle
-    const nextToken = $('input[name="ATUS_ANC5RFA"]').first().val();
-    if (nextToken) session.csrfToken = nextToken;
-    session.cookie = mergeCookies(session.cookie, getSetCookies(postRes));
-
-    // Hata mesajlarını kontrol et
-    const alertText = $('.alert, .alert-danger, .alert-warning, .text-danger')
-      .map((_, el) => $(el).text().replace(/\s+/g, ' ').trim())
-      .get()
-      .filter(Boolean)
-      .join(' ');
-
-    // Sonuç tablosunu/alanını çıkar
     const rows = [];
-    $('table tr').each((_, tr) => {
-      const cells = $(tr)
-        .find('th, td')
-        .map((__, cell) => $(cell).text().replace(/\s+/g, ' ').trim())
-        .get()
-        .filter(Boolean);
-      if (cells.length >= 2) {
-        rows.push({ label: cells[0], value: cells.slice(1).join(' ') });
+    if (kartNoMatch) rows.push({ label: 'Kart No', value: kartNoMatch[1].trim() });
+    if (kartTipiMatch) rows.push({ label: 'Kart Tipi', value: kartTipiMatch[1].trim() });
+
+    return {
+      ok: true,
+      balance: formattedBalance,
+      rows
+    };
+  }
+
+  // Hatalı doğrulama kodu kontrolü
+  if (/doğrulama kodu|güvenlik kodu|hatalı kod|yanlış/i.test(fullText)) {
+    return { ok: false, retry: true, error: 'Doğrulama kodu uyuşmadı' };
+  }
+
+  // Kart bulunamadı kontrolü
+  if (/bulunamadı|kayıt bulunamadı|geçersiz kart/i.test(fullText)) {
+    return { ok: false, retry: false, error: 'Kart bulunamadı. Kart numarasını kontrol edin.' };
+  }
+
+  return { ok: false, retry: true, error: 'Sonuç okunamadı' };
+}
+
+// Tek tıkla otomatik sorgulama (Captcha görünmez, sunucu kendi okur)
+app.post('/api/query', async (req, res) => {
+  const { mode, kartNo, tckimlik, startDate } = req.body;
+  const maxAttempts = 5;
+
+  try {
+    let lastError = 'Sorgulama başarısız oldu, lütfen tekrar deneyin.';
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const { cookie, csrfToken, imgBuffer } = await fetchSessionAndCaptcha();
+      const captchaText = await solveCaptcha(imgBuffer);
+
+      if (!captchaText || captchaText.length < 3) {
+        lastError = 'Kod okunamadı, tekrar deneniyor...';
+        continue;
       }
-    });
 
-    // Bakiye tutarını yakalamaya çalış
-    const bodyText = $('main, .content, .container, body').first().text().replace(/\s+/g, ' ');
-    const tlMatch = bodyText.match(/(\d{1,5}[.,]\d{2})\s*(TL|₺)/i);
+      const params = new URLSearchParams();
+      if (csrfToken) params.append('ATUS_ANC5RFA', csrfToken);
 
-    if (rows.length > 0) {
-      return res.json({
-        success: true,
-        balance: tlMatch ? `${tlMatch[1]} TL` : null,
-        rows,
-        message: alertText || null
+      if (mode === 'tc') {
+        params.append('tckimlik', (tckimlik || '').trim());
+        params.append('startDate', (startDate || '').trim());
+        params.append('captchaTc', captchaText);
+      } else {
+        params.append('kartNo', (kartNo || '').trim());
+        params.append('captchaKn', captchaText);
+      }
+
+      const postRes = await fetch(ATUS_URL, {
+        method: 'POST',
+        headers: {
+          'User-Agent': USER_AGENT,
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'Cookie': cookie,
+          'Origin': 'https://atus.konya.bel.tr',
+          'Referer': ATUS_URL
+        },
+        body: params.toString()
       });
-    }
 
-    if (alertText) {
-      return res.status(400).json({ error: alertText });
-    }
+      const html = await postRes.text();
+      const parsed = parseAtusResponse(html);
 
-    // Tablo yoksa ama TL tutarı varsa yine döndür
-    if (tlMatch) {
-      return res.json({
-        success: true,
-        balance: `${tlMatch[1]} TL`,
-        rows: [],
-        message: null
-      });
+      if (parsed.ok) {
+        return res.json({
+          success: true,
+          balance: parsed.balance,
+          rows: parsed.rows
+        });
+      }
+
+      lastError = parsed.error;
+      if (!parsed.retry) {
+        return res.status(400).json({ error: parsed.error });
+      }
     }
 
     res.status(400).json({
-      error: 'Sonuç okunamadı. Doğrulama kodunu veya kart numarasını kontrol edin.'
+      error: `${lastError} (${maxAttempts} deneme yapıldı, tekrar dokunun).`
     });
   } catch (err) {
-    res.status(500).json({ error: 'Sorgu sırasında hata oluştu: ' + err.message });
+    res.status(500).json({ error: 'Bağlantı hatası: ' + err.message });
   }
 });
 
